@@ -103,6 +103,35 @@ mounted user crontabs; mounting `/var/spool/cron` therefore shows every user's
 crontab to the agent. Mounting the whole host root (`/:/hostfs:ro`) also works,
 but gives the agent read access to every file of the host.
 
+### Home Assistant add-on
+
+On Home Assistant OS (or a supervised install), the agent is installed as an
+add-on:
+
+1. In **Settings → Add-ons → Add-on store → ⋮ → Repositories**, add
+   `https://github.com/nathan71370/infrarr-agent`.
+2. Install **infrarr-agent** from the store.
+3. In its **Configuration** tab, paste the caller's public key in `key`, then
+   start the add-on.
+
+| Option     | Default | Meaning                                                             |
+| ---------- | ------- | ------------------------------------------------------------------- |
+| `key`      | (empty) | Public key(s) allowed to query the agent. The add-on refuses to start without it. |
+| `port`     | `45877` | Port the agent listens on, on the host's network.                   |
+| `settings` | (none)  | Other [settings](#settings), as `name` / `value` pairs (for example `LOG_LEVEL` / `debug`). |
+
+The add-on is built on the machine from the published Alpine image of the same
+version. It uses the host's network and name, and reads services and timers
+over the host's D-Bus. Home Assistant OS has no cron, so the add-on sets
+`SKIP_CRON`. The agent's data is kept in the add-on's `/data` folder.
+
+Containers and S.M.A.R.T. need more than Home Assistant grants an add-on by
+default: the Supervisor only hands over the Docker socket, and the system disk,
+to an add-on whose **Protection mode** is switched off (on the add-on's
+**Info** tab). With protection on, the agent reports both as unavailable and
+everything else works. With it off, the add-on runs with full access to the
+host's devices: switch it off only if you want those two features.
+
 ### Binary and systemd (or OpenRC)
 
 The install script downloads the release archive for the machine
@@ -492,6 +521,11 @@ the version tags; `latest`, `alpine`, `nvidia` and `intel` move only for a
 release that is not a prerelease. The archives are built with the repository the
 workflow runs in as the update repository; the `.deb` packages and the images
 are built without self-update.
+
+The Home Assistant add-on (`supplemental/homeassistant/infrarr-agent/config.yaml`)
+carries the version of the image it is built from: raise it in a commit made
+after the release's images are published, so that Home Assistant never offers
+an update whose image does not exist yet.
 
 These checks live in the workflow file of the tagged commit, so they only hold
 if nobody can push an arbitrary commit and tag it. Maintainers (of this

@@ -4,6 +4,13 @@ infrarr-agent keeps its own version numbers. The history of the Beszel agent it 
 derived from (up to Beszel 0.21.2) is in the
 [Beszel repository](https://github.com/henrygd/beszel/blob/main/supplemental/CHANGELOG.md).
 
+## Unreleased
+
+- Home Assistant add-on: the repository is an add-on repository
+  (`repository.yaml`, `supplemental/homeassistant/infrarr-agent`), built on the
+  machine from the Alpine image of the same version. Options `key`, `port` and
+  `settings`. Containers and S.M.A.R.T. need its protection mode switched off.
+
 ## 0.2.0
 
 - New request 101 (cron jobs): the jobs, commented-out jobs and environment

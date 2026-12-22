@@ -1,0 +1,35 @@
+name: infrarr-agent
+# Same number as the agent release it wraps: the image tag is derived from it.
+version: "0.2.0"
+slug: infrarr_agent
+description: Monitoring agent that answers its caller over SSH (system, containers, disks, services)
+url: https://github.com/nathan71370/infrarr-agent
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: services
+boot: auto
+# The agent listens on the host's network and measures the host's interfaces.
+host_network: true
+# Report the host's name, not the container's.
+host_uts: true
+# systemd services and timers of the host, read over D-Bus.
+host_dbus: true
+# The two lines below only take effect once "Protection mode" is switched off
+# on the add-on's page; until then the agent runs without them.
+# Containers: the Docker socket.
+docker_api: true
+# S.M.A.R.T.: raw commands to the disks. The Supervisor refuses the system
+# disk to an add-on that only lists device paths.
+full_access: true
+options:
+  key: ""
+  port: 45877
+  settings: []
+schema:
+  key: str
+  port: port
+  settings:
+    - name: match(^[A-Z][A-Z0-9_]*$)
+      value: str

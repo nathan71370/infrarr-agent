@@ -1,0 +1,6 @@
+# Home Assistant add-on repository: add this repository's URL in the add-on
+# store to install the agent on Home Assistant OS. The add-on itself is in
+# supplemental/homeassistant/.
+name: infrarr-agent
+url: https://github.com/nathan71370/infrarr-agent
+maintainer: nathan71370
