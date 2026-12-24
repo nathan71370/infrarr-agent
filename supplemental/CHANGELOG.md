@@ -4,6 +4,11 @@ infrarr-agent keeps its own version numbers. The history of the Beszel agent it 
 derived from (up to Beszel 0.21.2) is in the
 [Beszel repository](https://github.com/henrygd/beszel/blob/main/supplemental/CHANGELOG.md).
 
+## Unreleased
+
+- Hub watch: each message opens its own connection, so the second message of a
+  pair is no longer delayed by a minute when the first one's connection went stale.
+
 ## 0.3.0
 
 - New request 103 (checks run for the caller): up to 100 HTTP or TCP checks

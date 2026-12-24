@@ -162,7 +162,12 @@ func hubWatchFromEnv() *hubWatch {
 	}
 	cfg := watchConfigFromEnv()
 	slog.Info("Hub watch on", "after", cfg.after.String(), "name", cfg.name)
-	return newHubWatch(cfg, time.Now, telegramSender(watchTelegramAPI, token, chat, &http.Client{Timeout: watchSendTimeout}))
+	return newHubWatch(cfg, time.Now, telegramSender(watchTelegramAPI, token, chat, &http.Client{
+		Timeout: watchSendTimeout,
+		// Messages are minutes or days apart: a kept connection is stale by the
+		// next one, and a POST on it fails instead of being retried.
+		Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true},
+	}))
 }
 
 // watchConfigFromEnv reads WATCH_AFTER, WATCH_NAME, WATCH_MESSAGE_DOWN and
