@@ -55,6 +55,7 @@ type Agent struct {
 	detailsDirty              bool                                                  // Whether system details have changed and need to be resent
 	gpuManager                *GPUManager                                           // Manages GPU data
 	cache                     *systemDataCache                                      // Cache for system stats based on cache time
+	hubWatch                  *hubWatch                                             // Tells when the hub stops asking; nil when off
 	handlerRegistry           *HandlerRegistry                                      // Registry for routing incoming messages
 	server                    *ssh.Server                                           // SSH server
 	serverListener            net.Listener                                          // SSH listener, also closed if Serve has not started yet
@@ -284,6 +285,10 @@ func (a *Agent) Start(ctx context.Context, serverOptions ServerOptions) error {
 	if err != nil {
 		a.cleanupSensorShadow()
 		return err
+	}
+	// Set before the server serves: sessions read it without a lock.
+	if a.hubWatch = hubWatchFromEnv(); a.hubWatch != nil {
+		go a.hubWatch.run(sigCtx)
 	}
 	served := make(chan error, 1)
 	go func() { served <- a.serveSSHServer(server, listener) }()

@@ -137,6 +137,9 @@ func (a *Agent) getHubVersion(sessionCtx ssh.Context) semver.Version {
 func (a *Agent) handleSession(s ssh.Session) {
 	sessionCtx := s.Context()
 
+	// Only a holder of the hub's key gets a session: a sign of life.
+	a.hubWatch.seen()
+
 	hubVersion := a.getHubVersion(sessionCtx)
 
 	// Legacy one-shot behavior for older hubs
