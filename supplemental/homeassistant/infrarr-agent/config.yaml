@@ -1,6 +1,6 @@
 name: infrarr-agent
 # Same number as the agent release it wraps: the image tag is derived from it.
-version: "0.2.0"
+version: "0.3.0"
 slug: infrarr_agent
 description: Monitoring agent that answers its caller over SSH (system, containers, disks, services)
 url: https://github.com/nathan71370/infrarr-agent
