@@ -55,8 +55,8 @@ services:
       interval: 120s
 ```
 
-Image tags (each also exists with the version, for example `0.2.0` and
-`0.2.0-alpine`):
+Image tags (each also exists with the version, for example `0.3.0` and
+`0.3.0-alpine`):
 
 | Tag       | Base                       | Adds                                         |
 | --------- | -------------------------- | -------------------------------------------- |
@@ -324,6 +324,13 @@ command line, `-k/--key` and `-l/--listen` take precedence over `KEY` and `LISTE
 | `SKIP_WIFI` | `false` | `true` disables Wi-Fi details. |
 | `SKIP_CRON` | `false` | `true` disables cron jobs (request 101 answers an error). |
 | `HOST_ROOT` | – | Absolute path under which the host's cron sources are mounted (for an agent in a container, for example `/hostfs`). Any other value is ignored with a warning. Paths in answers are the host's, without this prefix. |
+| `SKIP_PROBES` | `false` | `true` refuses to run checks for the caller (request 103 answers an error). |
+| `WATCH_TELEGRAM_TOKEN` | – | Token of the Telegram bot that sends the [hub watch](#hub-watch) messages. The watch is off unless this and `WATCH_TELEGRAM_CHAT` are set. |
+| `WATCH_TELEGRAM_CHAT` | – | Telegram chat id the hub watch writes to. |
+| `WATCH_AFTER` | `5m` | Silence of the hub that counts as "gone" (duration, at least `2m`). |
+| `WATCH_NAME` | host name | How this machine is named in the hub watch messages. |
+| `WATCH_MESSAGE_DOWN` | English text | Message sent when the hub stops asking; `{name}` and `{minutes}` are replaced. |
+| `WATCH_MESSAGE_UP` | English text | Message sent when the hub asks again; same placeholders. |
 
 `HUB_URL`, `TOKEN` and `DISABLE_SSH` are Beszel hub settings; they are ignored with
 a warning.
@@ -424,6 +431,49 @@ later requests answer `timers: previous read still running` until the agent rest
 - Reading the last result of the unit a timer activates is a D-Bus property
   read, which may make systemd load that unit briefly.
 
+## Checks run for the caller (request 103)
+
+The caller sends up to 100 checks and the agent runs them from this machine, at
+most 10 at a time, so that a service can be watched from somewhere other than
+the machine it runs on. Request data: `{0: [check, …]}`, a check being
+`{0: type, 1: target, 2: timeout in seconds (1 to 60), 3: expected statuses, 4: keyword, 5: ignore TLS errors}`.
+
+- `http`: a GET of the URL (`http` or `https`), following up to 5 redirects.
+  The status must be in the expected list (`200-399` when empty; `200,204` and
+  `200-299,401` are valid lists) and, with a keyword, the first MiB of the body
+  must contain it.
+- `tcp`: a connection to `host:port`.
+
+The answer (`AgentResponse` field 7) is `{0: [result, …]}` in the order of the
+checks, a result being `{0: passed, 1: milliseconds, 2: error, 3: certificate}`.
+The error is empty or one of `timeout`, `dns`, `refused`, `reset`,
+`unreachable`, `tls`, `status N`, `keyword missing`, `too many redirects`,
+`bad redirect`, `bad spec` (a check the agent cannot read; the others still
+run), else one line of at most 120 characters. The certificate is the expiry of
+the HTTPS certificate of the URL in Unix milliseconds, `0` when there is none to
+watch (plain `http`, or TLS errors ignored) and `-1` when it could not be read.
+
+**Nothing a target answered is sent back**: no header, no body. The agent
+keeps no list of checks, no schedule and no history. `SKIP_PROBES=true` turns
+the request off.
+
+## Hub watch
+
+The hub asks the agent something at every poll. When it stops asking, the hub
+or its machine may be down, and nothing there can say so. With
+`WATCH_TELEGRAM_TOKEN` and `WATCH_TELEGRAM_CHAT` set, the agent says it itself:
+
+- after `WATCH_AFTER` (5 minutes by default) without any request, it sends one
+  Telegram message (`WATCH_MESSAGE_DOWN`); the clock starts with the agent, so
+  a hub that is already gone is told too;
+- when a request comes again, it sends one message (`WATCH_MESSAGE_UP`);
+- a message that cannot be sent is tried again every minute; a silence nobody
+  was told about ends without a message.
+
+Nothing else is ever sent (no reminder, no detail of the machine), the state is
+kept in memory only, and the token is never written to the logs. Run the watch
+on a machine other than the hub's.
+
 ## Capabilities (request 100)
 
 The answer lists the optional features this agent can report, and for each
@@ -437,6 +487,7 @@ unavailable one a reason:
 | `systemd` | the systemd bus was reached | `disabled by setting` (`SKIP_SYSTEMD=true`), `no systemd bus` |
 | `cron` | `SKIP_CRON` is not `true` and at least one cron source exists and can be read (a cron directory that can be listed counts, even if empty) | `disabled by setting`, `no readable crontab` |
 | `timers` | the systemd bus was reached and `SKIP_SYSTEMD` is not `true` | `disabled by setting`, `no systemd bus` |
+| `probes` | `SKIP_PROBES` is not `true` | `disabled by setting` |
 
 A request for a feature that is turned off or unavailable answers an error
 string.
@@ -466,7 +517,7 @@ string.
 
 ## Security model
 
-- **Read-only.** Every request only reads the machine's state. No request runs a
+- **Read-only.** No request changes anything on the machine, runs a
   command or opens a path chosen by the caller (cron jobs come from fixed paths
   only); requests that name a container or
   a service only select which data is read. The agent itself runs a few tools with
@@ -485,6 +536,14 @@ string.
 - **Cron commands are sent as written.** Only environment values with a
   secret-looking name or a URL password are hidden; a secret inside a command is
   not (see [Cron jobs](#cron-jobs-request-101)).
+- **Checks reach where the caller says.** Request 103 makes the agent open
+  HTTP and TCP connections to targets chosen by the caller, from this machine's
+  place in the network, and answer whether they passed. A holder of the key can
+  therefore learn which hosts and ports this machine reaches, never what they
+  answer. Set `SKIP_PROBES=true` where that is not wanted.
+- **The hub watch calls out.** With its two settings, the agent calls
+  `api.telegram.org`, and only that. Its token can post as the bot: give the
+  agent a bot that does nothing else if that matters to you.
 - Limit who can reach the listening port (firewall, private network, or a Unix
   socket).
 

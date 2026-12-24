@@ -4,7 +4,16 @@ infrarr-agent keeps its own version numbers. The history of the Beszel agent it 
 derived from (up to Beszel 0.21.2) is in the
 [Beszel repository](https://github.com/henrygd/beszel/blob/main/supplemental/CHANGELOG.md).
 
-## Unreleased
+## 0.3.0
+
+- New request 103 (checks run for the caller): up to 100 HTTP or TCP checks
+  run from the agent's machine, answered with a verdict, a duration, a short
+  error and the certificate's expiry; never with what the target answered.
+  Request 100 reports the feature `probes`; new setting `SKIP_PROBES`.
+- Hub watch: with `WATCH_TELEGRAM_TOKEN` and `WATCH_TELEGRAM_CHAT`, the agent
+  sends one Telegram message when the hub has asked nothing for `WATCH_AFTER`
+  (5 minutes by default), and one when it asks again. Settings `WATCH_NAME`,
+  `WATCH_MESSAGE_DOWN`, `WATCH_MESSAGE_UP`.
 
 - Home Assistant add-on: the repository is an add-on repository
   (`repository.yaml`, `supplemental/homeassistant/infrarr-agent`), built on the
