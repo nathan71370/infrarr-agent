@@ -14,6 +14,7 @@ const (
 	featureSystemd    = "systemd"
 	featureCron       = "cron"
 	featureTimers     = "timers"
+	featureProbes     = "probes"
 )
 
 // Reasons reported for a feature that is not available.
@@ -87,6 +88,9 @@ func (a *Agent) capabilities() common.Capabilities {
 	// timers opens its own connection per request, to the systemd the
 	// manager reached; SKIP_SYSTEMD=true turns it off as the handler does.
 	report(featureTimers, a.systemdManager.active() && !settingTrue("SKIP_SYSTEMD"), systemdReason)
+
+	// probes needs nothing of the machine but its network.
+	report(featureProbes, !settingTrue("SKIP_PROBES"), reasonDisabled)
 
 	return caps
 }

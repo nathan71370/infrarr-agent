@@ -23,12 +23,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var allFeatures = []string{featureContainers, featureGPU, featureSmart, featureSystemd, featureCron, featureTimers}
+var allFeatures = []string{featureContainers, featureGPU, featureSmart, featureSystemd, featureCron, featureTimers, featureProbes}
 
 // useEmptyHostRoot points HOST_ROOT at an empty directory, so capability
 // tests never probe the host's real crontabs.
 func useEmptyHostRoot(t *testing.T) string {
 	t.Helper()
+	t.Setenv("INFRARR_AGENT_SKIP_PROBES", "")
 	root := t.TempDir()
 	t.Setenv("INFRARR_AGENT_HOST_ROOT", root)
 	t.Setenv("INFRARR_AGENT_SKIP_CRON", "")
@@ -57,7 +58,7 @@ func TestCapabilitiesAnswer(t *testing.T) {
 	require.NoError(t, cbor.Unmarshal(resp.Data, &caps))
 	assert.Equal(t, "infrarr-agent", caps.Agent)
 	assert.Equal(t, beszel.Version, caps.Version)
-	assert.Equal(t, "0.2.0", caps.Version)
+	assert.Equal(t, "0.3.0", caps.Version)
 	assert.Equal(t, "0.21.2", caps.Protocol)
 	assert.NotNil(t, caps.Features)
 	assert.NotNil(t, caps.Unavailable)
@@ -84,6 +85,7 @@ func TestCapabilitiesUnavailableReasons(t *testing.T) {
 		t.Setenv("INFRARR_AGENT_DOCKER_HOST", "")
 		t.Setenv("INFRARR_AGENT_SKIP_GPU", "true")
 		t.Setenv("INFRARR_AGENT_SKIP_SYSTEMD", "true")
+		t.Setenv("INFRARR_AGENT_SKIP_PROBES", "true")
 		caps := (&Agent{}).capabilities()
 		assert.Empty(t, caps.Features)
 		assert.NotNil(t, caps.Features)
@@ -94,6 +96,7 @@ func TestCapabilitiesUnavailableReasons(t *testing.T) {
 			featureSystemd:    "disabled by setting",
 			featureCron:       "disabled by setting",
 			featureTimers:     "disabled by setting",
+			featureProbes:     "disabled by setting",
 		}, caps.Unavailable)
 	})
 
@@ -103,7 +106,7 @@ func TestCapabilitiesUnavailableReasons(t *testing.T) {
 		t.Setenv("INFRARR_AGENT_SKIP_GPU", "false")
 		t.Setenv("INFRARR_AGENT_SKIP_SYSTEMD", "false")
 		caps := (&Agent{}).capabilities()
-		assert.Empty(t, caps.Features)
+		assert.Equal(t, []string{featureProbes}, caps.Features, "probes needs nothing of the machine")
 		assert.Equal(t, map[string]string{
 			featureContainers: "no docker socket",
 			featureGPU:        "no gpu",
@@ -124,7 +127,7 @@ func TestCapabilitiesUnavailableReasons(t *testing.T) {
 		// manager kept only for eMMC/mdraid health (no smartctl).
 		a := &Agent{dockerManager: &dockerManager{}, smartManager: &SmartManager{}}
 		caps := a.capabilities()
-		assert.Empty(t, caps.Features)
+		assert.Equal(t, []string{featureProbes}, caps.Features, "probes needs nothing of the machine")
 		assert.Equal(t, "no docker socket", caps.Unavailable[featureContainers])
 		assert.Equal(t, "smartctl not found", caps.Unavailable[featureSmart])
 	})

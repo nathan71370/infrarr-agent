@@ -42,6 +42,8 @@ const (
 	GetCronJobs WebSocketAction = 101
 	// Request the machine's systemd timers (read-only, no request data).
 	GetTimers WebSocketAction = 102
+	// Run HTTP and TCP checks from this machine and answer their verdicts.
+	RunProbes WebSocketAction = 103
 )
 
 // HubRequest defines the structure for requests sent from hub to agent.
@@ -71,9 +73,41 @@ type Capabilities struct {
 	Agent    string   `cbor:"0,keyasint"` // agent name
 	Version  string   `cbor:"1,keyasint"` // agent version
 	Protocol string   `cbor:"2,keyasint"` // Beszel version whose wire protocol the agent speaks
-	Features []string `cbor:"3,keyasint"` // available features among containers, gpu, smart, systemd, cron, timers
+	Features []string `cbor:"3,keyasint"` // available features among containers, gpu, smart, systemd, cron, timers, probes
 	// Unavailable maps each feature that is not available to a short reason.
 	Unavailable map[string]string `cbor:"4,keyasint"`
+}
+
+// ProbeSpec is one check asked by RunProbes.
+type ProbeSpec struct {
+	Type         string `cbor:"0,keyasint"` // "http" or "tcp"
+	Target       string `cbor:"1,keyasint"` // URL (http), host:port (tcp)
+	TimeoutS     int    `cbor:"2,keyasint"` // 1 to 60
+	ExpectStatus string `cbor:"3,keyasint"` // http: "200-399", "200,204", "200-299,401"
+	Keyword      string `cbor:"4,keyasint"` // http: text the body must contain, "" for none
+	IgnoreTLS    bool   `cbor:"5,keyasint"` // http: accept any certificate
+}
+
+// ProbesRequest is the data of RunProbes.
+type ProbesRequest struct {
+	Probes []ProbeSpec `cbor:"0,keyasint"`
+}
+
+// ProbeResult is the verdict of one check. It never carries what the target
+// answered: only whether it passed, how long it took and a short error.
+type ProbeResult struct {
+	Ok    bool   `cbor:"0,keyasint"`
+	Ms    int64  `cbor:"1,keyasint"`
+	Error string `cbor:"2,keyasint"` // "" when Ok
+	// Cert is the HTTPS certificate's expiry in unix milliseconds; 0 when
+	// there is no certificate to watch (plain http, or TLS errors ignored),
+	// -1 when it could not be read this time.
+	Cert int64 `cbor:"3,keyasint"`
+}
+
+// ProbesAnswer is the answer to RunProbes: one result per spec, same order.
+type ProbesAnswer struct {
+	Results []ProbeResult `cbor:"0,keyasint"`
 }
 
 // CronAnswer is the answer to GetCronJobs.
